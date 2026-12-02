@@ -126,6 +126,15 @@ class ComplianceAgent:
             template.replace("{{today}}", date.today().isoformat())
                     .replace("{{tables}}", describe_tables())
         )
+        # Les schémas d'outils ne changent pas pendant la session : les construire
+        # une seule fois par route évite de refaire ce travail CPU à chaque tour
+        # de la boucle agent (latence pure, sans impact sur les tokens envoyés).
+        self._schema_cache: dict[str, list[dict]] = {
+            route: _schemas_for_route(route) for route in ("interne", "externe", "mixte")
+        }
+        # Pool de threads persistant : évite de recréer/détruire des threads à
+        # chaque tour quand plusieurs outils sont appelés en parallèle.
+        self._executor = cf.ThreadPoolExecutor(max_workers=8)
 
     @staticmethod
     def _execute_tool_call(tc, tool_cache: dict[tuple[str, str], str] | None = None) -> tuple[str, dict | str, str, str]:
@@ -151,7 +160,7 @@ class ComplianceAgent:
                 {"role": "user", "content": question},
             ]
             route = _route_question(question)
-            tools = _schemas_for_route(route)
+            tools = self._schema_cache.get(route) or registry.schemas()
             final = None
             tool_cache: dict[tuple[str, str], str] = {}
             for _ in range(MAX_TURNS):
@@ -172,13 +181,12 @@ class ComplianceAgent:
                     results = [self._execute_tool_call(msg.tool_calls[0], tool_cache)]
                 else:
                     results_by_idx: dict[int, tuple[str, dict | str, str, str]] = {}
-                    with cf.ThreadPoolExecutor(max_workers=min(len(msg.tool_calls), 8)) as executor:
-                        futures = {}
-                        for idx, tc in enumerate(msg.tool_calls):
-                            ctx = contextvars.copy_context()
-                            futures[executor.submit(ctx.run, self._execute_tool_call, tc, tool_cache)] = idx
-                        for fut in cf.as_completed(futures):
-                            results_by_idx[futures[fut]] = fut.result()
+                    futures = {}
+                    for idx, tc in enumerate(msg.tool_calls):
+                        ctx = contextvars.copy_context()
+                        futures[self._executor.submit(ctx.run, self._execute_tool_call, tc, tool_cache)] = idx
+                    for fut in cf.as_completed(futures):
+                        results_by_idx[futures[fut]] = fut.result()
                     results = [results_by_idx[i] for i in range(len(msg.tool_calls))]
 
                 for name, args, output, tool_call_id in results:
@@ -195,7 +203,7 @@ class ComplianceAgent:
                     "content": "Nombre maximal d'étapes atteint. Réponds maintenant avec les éléments "
                                "déjà collectés, en signalant ce qui manque.",
                 })
-                final = chat(messages, tools=tools, tool_choice="none").content or ""
+                final = chat(_compact_history(messages), tools=tools, tool_choice="none").content or ""
 
             body, value = split_short_answer(final)
             return BotResponse(
