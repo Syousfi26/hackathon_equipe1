@@ -52,7 +52,10 @@ def search_finess(
     name, category (pharmacy, hospital, dental centre...), SIRET, address, legal-entity
     FINESS. Several FINESS numbers can be checked in one call.
 
-    Important: a FINESS number absent from this register is unknown or closed. FINESS
+    Important: a FINESS number absent from this register is unknown or closed. Being
+    present in this register means FINESS currently presents/lists it as OPEN, even if
+    the returned "statut" field is empty (this register only contains establishments
+    declared open at extraction date; an empty "statut" does NOT mean closed). FINESS
     can be outdated: to know whether the establishment is really still operating, check
     its SIRET with search_entreprise (Sirene), and BODACC for insolvency proceedings.
 
