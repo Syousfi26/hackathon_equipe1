@@ -36,4 +36,10 @@ ENRICHED_DIR = ROOT / "data" / "enrichi"
 # --- Cache des appels externes -----------------------------------------------------
 HTTP_CACHE_MODE = (os.environ.get("HTTP_CACHE_MODE") or "readwrite").lower()
 HTTP_CACHE_DIR = _path(os.environ.get("HTTP_CACHE_DIR") or ".cache")
+
+# --- Légifrance (API PISTE, optionnelle) --------------------------------------------
+# Inscription gratuite sur https://piste.gouv.fr pour obtenir ces identifiants.
+# Si absents, l'outil réglementaire se rabat sur le corpus embarqué local.
+LEGIFRANCE_CLIENT_ID = os.environ.get("LEGIFRANCE_CLIENT_ID") or None
+LEGIFRANCE_CLIENT_SECRET = os.environ.get("LEGIFRANCE_CLIENT_SECRET") or None
 MCP_CONFIG_PATH = ROOT / "mcp_servers.json"

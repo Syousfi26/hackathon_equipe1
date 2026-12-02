@@ -1,0 +1,37 @@
+[
+  {
+    "id": "RGPD-ART33-NOTIF-VIOLATION",
+    "theme": "Violation de données personnelles - notification à la CNIL",
+    "keywords": ["violation", "donnees", "donnée", "personnelles", "notification", "cnil", "fuite", "incident", "72", "heures", "autorite de controle"],
+    "source": "RGPD, article 33",
+    "text": "En cas de violation de données à caractère personnel, le responsable de traitement la notifie à l'autorité de contrôle compétente (en France, la CNIL) dans les meilleurs délais et, si possible, 72 heures au plus tard après en avoir pris connaissance, à moins que la violation ne soit pas susceptible d'engendrer un risque pour les droits et libertés des personnes physiques. Passé ce délai, la notification est accompagnée des motifs du retard (RGPD, article 33)."
+  },
+  {
+    "id": "RGPD-ART12-15-DROIT-ACCES",
+    "theme": "Droit d'accès de la personne concernée - délai de réponse",
+    "keywords": ["droit d'acces", "droit d'accès", "acces", "accès", "adherent", "adhérent", "demande", "delai", "délai", "prolongation", "reponse", "réponse"],
+    "source": "RGPD, articles 12.3 et 15",
+    "text": "Le responsable de traitement répond à une demande d'exercice du droit d'accès (article 15 du RGPD) dans un délai d'un mois à compter de la réception de la demande. Ce délai peut être prolongé de deux mois supplémentaires, compte tenu de la complexité et du nombre de demandes, à condition d'informer la personne concernée de cette prolongation et des motifs du report, dans un délai d'un mois à compter de la réception de la demande (RGPD, article 12.3)."
+  },
+  {
+    "id": "LCBFT-L561-12-CONSERVATION",
+    "theme": "LCB-FT - conservation des documents d'identité des clients",
+    "keywords": ["lcb-ft", "lcbft", "blanchiment", "conservation", "documents", "identite", "identité", "client", "duree", "durée", "cinq ans", "5 ans"],
+    "source": "Code monétaire et financier, article L561-12",
+    "text": "Les organismes assujettis à la lutte contre le blanchiment de capitaux et le financement du terrorisme (LCB-FT), dont les organismes d'assurance, conservent les documents et informations relatifs à l'identité de leurs clients pendant cinq ans à compter de la clôture du compte ou de la cessation de la relation d'affaires (Code monétaire et financier, article L561-12)."
+  },
+  {
+    "id": "RGPD-ART22-DECISION-AUTOMATISEE",
+    "theme": "Décision individuelle automatisée",
+    "keywords": ["decision automatisee", "décision automatisée", "automatisee", "automatisée", "profilage", "article 22", "intervention humaine", "contester"],
+    "source": "RGPD, article 22",
+    "text": "L'article 22 du RGPD encadre les décisions fondées exclusivement sur un traitement automatisé, y compris le profilage, produisant des effets juridiques ou affectant la personne de manière significative : la personne concernée a le droit de ne pas faire l'objet d'une telle décision, sauf exceptions encadrées. Lorsqu'une décision automatisée est néanmoins prise, la personne doit pouvoir obtenir une intervention humaine de la part du responsable de traitement, exprimer son point de vue et contester la décision."
+  },
+  {
+    "id": "RESILIATION-INFRA-ANNUELLE-SANTE",
+    "theme": "Résiliation infra-annuelle de la complémentaire santé",
+    "keywords": ["resiliation", "résiliation", "resilier", "résilier", "complementaire sante", "complémentaire santé", "infra-annuelle", "infra annuelle", "en cours d'annee", "en cours d'année", "un an", "sans frais"],
+    "source": "Loi du 14 juillet 2019 ; Code de la mutualité, article L221-10-2 (mutuelles) ; Code des assurances, article L113-15-2 (assureurs)",
+    "text": "Depuis le 1er décembre 2020, en application de la loi du 14 juillet 2019 relative aux conditions de résiliation des contrats de complémentaire santé, un adhérent peut résilier sa complémentaire santé à tout moment, sans frais ni pénalités, dès lors qu'il a souscrit son contrat depuis plus d'un an (résiliation dite infra-annuelle). La résiliation prend effet un mois après que l'organisme a reçu la notification. Pour les mutuelles, cette faculté est prévue à l'article L221-10-2 du Code de la mutualité ; pour les entreprises d'assurance, à l'article L113-15-2 du Code des assurances."
+  }
+]
