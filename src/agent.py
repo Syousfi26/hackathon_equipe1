@@ -25,25 +25,11 @@ from .trace import tracing
 SHORT_ANSWER_RE = re.compile(r"^\W*r[ée]ponse courte\W*:\s*(.+?)\s*\**\s*$", re.I | re.M)
 UNKNOWN_VALUES = {"inconnu", "inconnue", "je ne sais pas", "n/a", "na", "none", "?", ""}
 
-INTERNAL_TOOL_NAMES = {
-    "list_memory",
-    "get_columns",
-    "get_rows",
-    "load_data",
-    "check_missing",
-    "check_allowed_values",
-    "check_regex",
-    "check_date",
-    "check_length",
-    "check_number_range",
-    "check_referential_integrity",
-    "check_condition",
-    "check_chronology",
-    "check_duplicates",
-    "check_related_existence",
-    "check_join_condition",
-}
-EXTERNAL_TOOL_NAMES = {"search_finess", "search_entreprise"}
+# Outils explicitement externes (OpenData). Tout le reste (y compris les
+# futurs outils internes créés dans src/tools/*.py, comme check_nir_validity
+# ou check_claim_providers) est considéré interne par défaut : une liste
+# blanche figée a déjà exclu par erreur un outil interne spécialisé (D07).
+EXTERNAL_TOOL_NAMES = {"search_finess", "search_entreprise", "search_bodacc"}
 
 INTERNAL_HINTS = (
     "sinistre", "sinistres", "contrat", "contrats", "adhérent", "adhérents", "assuré", "assurés",
@@ -86,12 +72,12 @@ def _route_question(question: str) -> str:
     return "interne"
 
 
-def _is_internal_tool(name: str, source: str) -> bool:
-    return name in INTERNAL_TOOL_NAMES or source.startswith("src.qdd.")
-
-
 def _is_external_tool(name: str, source: str) -> bool:
     return name in EXTERNAL_TOOL_NAMES or source.startswith("mcp:")
+
+
+def _is_internal_tool(name: str, source: str) -> bool:
+    return not _is_external_tool(name, source)
 
 
 def _schemas_for_route(route: str) -> list[dict]:
