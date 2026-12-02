@@ -68,16 +68,21 @@ def score_number(q: dict, r: dict) -> tuple[float, str]:
 
 def score_ids(q: dict, r: dict) -> tuple[float, str]:
     truth = {str(x) for x in q["truth"]}
-    prefixes = {re.match(r"[A-Z]+_", x).group(0) for x in truth if re.match(r"[A-Z]+_", x)}
-    pattern = re.compile("|".join(rf"{p}[0-9A-F]+" for p in prefixes) or r"$^")
     source = str(r.get("value") or "") or r.get("answer", "")
-    found = set(pattern.findall(source))
+    # Avant : on ne reconnaissait que les identifiants avec préfixe lettres (ex. "CLM_...",
+    # "RULE_002"), via un regex de préfixe. Les identifiants purement numériques (ex. des
+    # numéros FINESS à 9 chiffres comme "130886709") ne matchaient alors JAMAIS, même
+    # quand la réponse était exacte : on comparait directement les jetons extraits à
+    # l'ensemble `truth`, ce qui fonctionne quel que soit le format d'identifiant.
+    tokens = re.findall(r"[0-9A-Za-z][0-9A-Za-z_]*", source)
+    found = {t for t in tokens if t in truth}
     if not found:
         return _verdict(False, r)
     tp = len(found & truth)
     precision, recall = tp / len(found), tp / len(truth)
     f1 = 0.0 if tp == 0 else 2 * precision * recall / (precision + recall)
     return (round(f1, 3), "correct" if f1 == 1 else "partiel") if tp else (WRONG_PENALTY, "faux")
+
 
 
 def score_text(q: dict, r: dict) -> tuple[float, str]:

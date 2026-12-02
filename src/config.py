@@ -26,7 +26,10 @@ LLM_API_KEY = (
 ) or os.environ.get("OPENAI_API_KEY")
 
 # --- Agent -----------------------------------------------------------------------
-MAX_TURNS = int(os.environ.get("AGENT_MAX_TURNS") or 8)
+# 8 était trop juste pour les questions "mixte" (croisement sinistres -> FINESS ->
+# SIRET/SIREN -> Sirene/BODACC), qui ont besoin de plusieurs appels d'outils successifs
+# avant de pouvoir écrire la réponse finale.
+MAX_TURNS = int(os.environ.get("AGENT_MAX_TURNS") or 14)
 MAX_TOOL_OUTPUT_CHARS = int(os.environ.get("MAX_TOOL_OUTPUT_CHARS") or 6000)
 
 # --- Données ---------------------------------------------------------------------
