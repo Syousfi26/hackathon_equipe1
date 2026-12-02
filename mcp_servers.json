@@ -1,0 +1,10 @@
+{
+  "_doc": "Serveurs MCP (transport Streamable HTTP). Leurs outils sont ajoutés automatiquement à l'agent sous le nom mcp_<serveur>_<outil>. ${VAR} est remplacé par la variable d'environnement VAR. 'include' / 'exclude' filtrent les outils exposés (moins d'outils = meilleurs choix du LLM).",
+  "servers": {
+    "datagouv": {
+      "url": "https://mcp.data.gouv.fr/mcp",
+      "enabled": true,
+      "include": ["search_datasets", "list_dataset_resources", "query_resource_data", "search_dataservices", "get_dataservice_openapi_spec"]
+    }
+  }
+}

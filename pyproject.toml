@@ -1,0 +1,18 @@
+[project]
+name = "hackathon-conformite"
+version = "0.1.0"
+description = "Kit de départ du hackathon : chatbot de conformité (qualité des données + OpenData + MCP)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp>=1.2.0",
+    "openai>=2.21.0",
+    "pandas>=2.2",
+    "python-dotenv>=1.0",
+    "streamlit>=1.40",
+]
+
+[dependency-groups]
+dev = [
+    "jupyter>=1.1.1",
+]

@@ -1,0 +1,10 @@
+{
+  "source": "https://www.data.gouv.fr/datasets/finess-extraction-du-fichier-des-etablissements",
+  "resource_url": "https://www.data.gouv.fr/api/1/datasets/r/2ce43ade-8d2c-4d1d-81da-ca06c82abc68",
+  "licence": "Licence Ouverte / Etalab",
+  "version": "111",
+  "date_extraction": "2026-05-12",
+  "date_telechargement": "2026-11-12",
+  "nb_etablissements": 103022,
+  "note": "Établissements ouverts uniquement (les fermés sont dans l'historique FINESS)."
+}
