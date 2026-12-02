@@ -27,7 +27,7 @@ LLM_API_KEY = (
 
 # --- Agent -----------------------------------------------------------------------
 MAX_TURNS = int(os.environ.get("AGENT_MAX_TURNS") or 8)
-MAX_TOOL_OUTPUT_CHARS = int(os.environ.get("MAX_TOOL_OUTPUT_CHARS") or 12000)
+MAX_TOOL_OUTPUT_CHARS = int(os.environ.get("MAX_TOOL_OUTPUT_CHARS") or 6000)
 
 # --- Données ---------------------------------------------------------------------
 DB_PATH = _path(os.environ.get("QDD_DB_PATH") or "data/qdd.db")

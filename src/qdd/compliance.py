@@ -118,24 +118,8 @@ def check_condition(name: str, condition: str, description: str | None = None) -
     string columns compare with quotes (``contract_status == 'Terminated'``).
     Combine clauses with ``and`` / ``or`` and reference any column of the table.
 
-    Examples (insurance use cases)
-    ------------------------------
-    - Active contract with mandatory underwriting not completed:
-      ``"contract_status == 'Active' and underwriting_required == True and underwriting_completed == False"``
-    - Terminated contract with direct debit still active:
-      ``"contract_status == 'Terminated' and direct_debit_active == True"``
-    - Active contract without IBAN:
-      ``"contract_status == 'Active' and iban_provided == False"``
-    - Active contract without declared beneficiary:
-      ``"contract_status == 'Active' and beneficiary_declared == False"``
-    - Probable fraud ignored (no human review):
-      ``"fraud_score > 0.8 and manual_review_done == False"``
-    - Automated decision on a high-fraud claim without manual review:
-      ``"automated_decision == True and fraud_score > 0.8 and manual_review_done == False"``
-    - Aberrant reimbursement (more reimbursed than claimed):
-      ``"amount_reimbursed > amount_claimed"``
-    - Abnormal processing delay (> 90 days):
-      ``"processing_delay_days > 90"``
+    Examples: ``"contract_status == 'Active' and underwriting_required == True and underwriting_completed == False"``,
+    ``"fraud_score > 0.8 and manual_review_done == False"``, ``"amount_reimbursed > amount_claimed"``.
 
     Parameters
     ----------
@@ -287,22 +271,13 @@ def check_related_existence(
     ``related_entity_field`` / ``related_entity_value`` (e.g. keep only rows
     where ``related_entity == 'Claim'`` before matching on ``related_id``).
 
-    Examples (insurance use cases)
-    ------------------------------
-    - Reimbursed claim without any received & validated supporting document::
+    Example: reimbursed claim without a received & validated supporting document::
 
         check_related_existence(
             "claims", "claim_id", "supporting_documents", "related_id",
             subset_condition="amount_reimbursed > 0",
             related_condition="received_flag == True and validated_flag == True",
             related_entity_field="related_entity", related_entity_value="Claim")
-
-    - Premium contract without any supporting document::
-
-        check_related_existence(
-            "insurance_contracts", "contract_id", "supporting_documents", "related_id",
-            subset_condition="coverage_level == 'Premium'",
-            related_entity_field="related_entity", related_entity_value="Contract")
 
     Parameters
     ----------
@@ -391,23 +366,13 @@ def check_join_condition(
     present in both tables keep the left name; the right-side duplicate is
     suffixed with ``_right``.
 
-    Examples (insurance use cases)
-    ------------------------------
-    - Claim approved/reimbursed on a terminated contract (join claims↔contracts)::
+    Example: claim approved on a terminated contract (join claims↔contracts)::
 
         check_join_condition(
             "claims", "contract_id", "insurance_contracts", "contract_id",
             condition="claim_status == 'Approved' and contract_status == 'Terminated'")
 
-    - High-risk insured on a contract without premium coverage
-      (join contracts↔insured)::
-
-        check_join_condition(
-            "insurance_contracts", "insured_id", "insured_persons", "insured_id",
-            condition="high_risk_profile == True and coverage_level == 'Basic'")
-
-    - Compliance alert pointing at a non-existent / mismatched rule
-      (join alerts↔rules) — prefer check_referential_integrity for pure orphans.
+    Prefer ``check_referential_integrity`` for pure orphan foreign keys.
 
     Parameters
     ----------

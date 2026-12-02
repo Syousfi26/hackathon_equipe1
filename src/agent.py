@@ -106,6 +106,31 @@ def _schemas_for_route(route: str) -> list[dict]:
     return selected or registry.schemas()
 
 
+_KEEP_FULL_TOOL_OUTPUTS = 2  # nb de sorties d'outil récentes gardées intégrales
+_COMPACTED_TOOL_CHARS = 300  # longueur résiduelle des sorties d'outil plus anciennes
+
+
+def _compact_history(messages: list[dict]) -> list[dict]:
+    """Réduit la taille des anciennes sorties d'outil avant l'appel LLM suivant.
+
+    Les tours précédents de la boucle agent restent dans l'historique (le LLM
+    a besoin du fil du raisonnement), mais le contenu brut des appels d'outils
+    déjà "digérés" (un tour d'assistant a eu lieu après) n'a plus besoin
+    d'être répété en entier à chaque appel suivant : cela évite une croissance
+    quasi quadratique des tokens envoyés au fil des tours.
+    """
+    tool_indices = [i for i, m in enumerate(messages) if m.get("role") == "tool"]
+    to_compact = tool_indices[:-_KEEP_FULL_TOOL_OUTPUTS] if _KEEP_FULL_TOOL_OUTPUTS else tool_indices
+    for i in to_compact:
+        content = messages[i].get("content") or ""
+        if len(content) > _COMPACTED_TOOL_CHARS:
+            messages[i] = {
+                **messages[i],
+                "content": content[:_COMPACTED_TOOL_CHARS] + " [...résultat déjà pris en compte...]",
+            }
+    return messages
+
+
 class ComplianceAgent:
     def __init__(self) -> None:
         self.db_summary = load_database(str(DB_PATH))
@@ -117,12 +142,19 @@ class ComplianceAgent:
         )
 
     @staticmethod
-    def _execute_tool_call(tc) -> tuple[str, dict | str, str, str]:
+    def _execute_tool_call(tc, tool_cache: dict[tuple[str, str], str] | None = None) -> tuple[str, dict | str, str, str]:
         try:
             args = json.loads(tc.function.arguments or "{}")
-            output = registry.call(tc.function.name, args)
         except json.JSONDecodeError as e:
-            args, output = tc.function.arguments, json.dumps({"error": f"Arguments JSON invalides : {e}"})
+            return tc.function.name, tc.function.arguments, json.dumps({"error": f"Arguments JSON invalides : {e}"}), tc.id
+
+        cache_key = (tc.function.name, json.dumps(args, sort_keys=True, default=str)) if tool_cache is not None else None
+        if cache_key is not None and cache_key in tool_cache:
+            return tc.function.name, args, tool_cache[cache_key], tc.id
+
+        output = registry.call(tc.function.name, args)
+        if cache_key is not None:
+            tool_cache[cache_key] = output
         return tc.function.name, args, output, tc.id
 
     def run(self, question: str, history: list[dict] | None = None) -> BotResponse:
@@ -135,8 +167,9 @@ class ComplianceAgent:
             route = _route_question(question)
             tools = _schemas_for_route(route)
             final = None
+            tool_cache: dict[tuple[str, str], str] = {}
             for _ in range(MAX_TURNS):
-                msg = chat(messages, tools=tools)
+                msg = chat(_compact_history(messages), tools=tools)
                 if not msg.tool_calls:
                     final = msg.content or ""
                     break
@@ -150,14 +183,14 @@ class ComplianceAgent:
                     ],
                 })
                 if len(msg.tool_calls) == 1:
-                    results = [self._execute_tool_call(msg.tool_calls[0])]
+                    results = [self._execute_tool_call(msg.tool_calls[0], tool_cache)]
                 else:
                     results_by_idx: dict[int, tuple[str, dict | str, str, str]] = {}
                     with cf.ThreadPoolExecutor(max_workers=min(len(msg.tool_calls), 8)) as executor:
                         futures = {}
                         for idx, tc in enumerate(msg.tool_calls):
                             ctx = contextvars.copy_context()
-                            futures[executor.submit(ctx.run, self._execute_tool_call, tc)] = idx
+                            futures[executor.submit(ctx.run, self._execute_tool_call, tc, tool_cache)] = idx
                         for fut in cf.as_completed(futures):
                             results_by_idx[futures[fut]] = fut.result()
                     results = [results_by_idx[i] for i in range(len(msg.tool_calls))]
