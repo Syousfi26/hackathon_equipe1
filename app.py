@@ -16,7 +16,7 @@ from src.config import DB_PATH, HTTP_CACHE_MODE, LLM_MODEL
 from src.mcp_bridge import MCP_STATUS
 from team_bot import answer
 
-st.set_page_config(page_title='Harmonie Conformité | Conformité mutualiste', page_icon='🛡️', layout='wide')
+st.set_page_config(page_title='Gen Claude', page_icon='🛡️', layout='wide')
 st.markdown("""<style>
  .stApp {background:#fff;color:#393939;}
 .block-container {max-width:1180px;padding-top:2rem;padding-bottom:5rem;}
@@ -30,10 +30,25 @@ st.markdown("""<style>
 [data-testid="stButton"] button p {color:white;}
 .hero {background:linear-gradient(110deg,#fff 15%,#fce4e3 75%,#ffe8cc);padding:22px 28px;border-radius:28px;margin-bottom:22px;border:1px solid #f7e7e2;}
 .hero h1 {color:#393939;font-size:2.2rem;margin:0;padding:0;letter-spacing:-1px;}
-.hero p {color:#393939;margin:12px 0 0;font-size:1.05rem;}
+.hero p {color:#e60000;margin:12px 0 0;font-size:clamp(2rem,4vw,3rem);font-weight:800;letter-spacing:-0.5px;}
+.hero .gen-claude {color:#e60000;}
 .hero .eyebrow {font-size:11px;letter-spacing:2px;color:#e60000;font-weight:700;}
 [data-testid="stChatInput"] {border-radius:24px;}
 button[role="tab"][aria-selected="true"] {color:#e60000;}
+
+.question-heading {font-size:1.35rem;font-weight:700;color:#393939;margin:12px 0 4px;}
+[data-testid="stTextArea"] textarea {font-size:1.15rem;min-height:100px;border-radius:16px;background:#fff9f7;color:#393939;}
+.dance-panel {display:flex;align-items:center;gap:24px;padding:18px 24px;background:linear-gradient(110deg,#fff5f3,#fff0df);border-radius:24px;}
+.dance-panel {justify-content:center;}
+.dance-panel svg {width:120px;height:135px;flex-shrink:0;}
+[data-testid="stFormSubmitButton"] button {background:linear-gradient(100deg,#e60000 65%,#ffad45);color:white;border:0;border-radius:999px;font-weight:700;}
+.dance-body {transform-origin:60px 75px;animation:groove .65s ease-in-out infinite alternate;}
+.dance-arm {transform-box:fill-box;transform-origin:top center;animation:arms .65s ease-in-out infinite alternate;}
+.dance-leg {transform-box:fill-box;transform-origin:top center;animation:legs .65s ease-in-out infinite alternate;}
+@keyframes groove {from {transform:translateY(3px) rotate(-12deg);} to {transform:translateY(-8px) rotate(12deg);}}
+@keyframes arms {from {transform:rotate(-25deg);} to {transform:rotate(25deg);}}
+@keyframes legs {from {transform:rotate(14deg);} to {transform:rotate(-14deg);}}
+@media (prefers-reduced-motion:reduce) {.dance-body,.dance-arm,.dance-leg {animation:none;}}
 </style>""", unsafe_allow_html=True)
 
 @st.cache_resource(show_spinner='Initialisation des outils…')
@@ -72,7 +87,7 @@ def reset():
     st.session_state.pending = None
 
 with st.sidebar:
-    st.title('🛡️ Harmonie Conformité')
+    st.title('🛡️ Gen Claude')
     st.caption('La confiance au cœur de notre métier')
     st.button('＋ Nouvelle conversation', on_click=reset, use_container_width=True)
     st.divider()
@@ -120,13 +135,19 @@ def render_details(result):
             st.text(str(call.get('output_preview', '')))
         st.caption('Les résultats intermédiaires peuvent être tronqués.')
 
-st.markdown("""<div class="hero"><div class="eyebrow">INTELLIGENCE AU SERVICE DU COLLECTIF</div><h1>Harmonie Conformité</h1><p>Protéger les adhérents. Sécuriser les données. Éclairer les décisions.</p></div>""", unsafe_allow_html=True)
+st.markdown("""<div class="hero"><div class="eyebrow">INTELLIGENCE AU SERVICE DU COLLECTIF</div><h1>Gen Claude</h1><p>IA plus qu&#39;à clauder</p></div>""", unsafe_allow_html=True)
+
+DANCE_HTML = '<div class="dance-panel" role="status">\n                    <svg viewBox="0 0 120 135" aria-hidden="true">\n                      <ellipse cx="60" cy="125" rx="33" ry="5" fill="#e6000015"/>\n                      <g class="dance-body" stroke-linecap="round" stroke-linejoin="round">\n                        <path class="dance-leg" d="M53 86 L39 105 L29 119" stroke="#393939" stroke-width="10" fill="none"/>\n                        <path class="dance-leg" d="M67 86 L80 101 L91 113" stroke="#393939" stroke-width="10" fill="none"/>\n                        <path class="dance-arm" d="M43 49 L24 36 L16 18" stroke="#ff5425" stroke-width="9" fill="none"/>\n                        <path class="dance-arm" d="M77 49 L96 37 L104 20" stroke="#ff5425" stroke-width="9" fill="none"/>\n                        <rect x="40" y="42" width="40" height="48" rx="15" fill="#e60000"/>\n                        <path d="M60 55 L70 60 V69 Q68 76 60 80 Q52 76 50 69 V60Z" fill="white"/>\n                        <path d="M55 67 L59 71 L65 64" stroke="#e60000" stroke-width="2" fill="none"/>\n                        <circle cx="60" cy="25" r="17" fill="#ffc6a5"/>\n                        <path d="M44 22 Q45 2 65 8 Q77 10 77 22 Q60 11 44 22" fill="#393939"/>\n                        <circle cx="54" cy="25" r="1.7" fill="#393939"/><circle cx="66" cy="25" r="1.7" fill="#393939"/>\n                        <path d="M54 32 Q60 38 66 32" stroke="#393939" stroke-width="2" fill="none"/>\n                      </g>\n                      <path d="M12 60 l3 -7 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3Z" fill="#ffad45"/>\n                      <circle cx="105" cy="78" r="4" fill="#f67d9c"/>\n                    </svg>\n                    <div><strong>Un instant, Gen Claude analyse votre demande…</strong><br><span>Votre réponse est en cours de préparation.</span></div></div>'
 
 chat_tab, test_tab, perf_tab = st.tabs(['💬 Assistant conformité', '🧪 Tests & validation', '📊 Statistiques & performance'])
 with chat_tab:
+    st.markdown('<div class="question-heading">Que souhaitez-vous vérifier aujourd’hui ?</div>', unsafe_allow_html=True)
+    with st.form('question_form', clear_on_submit=True):
+        typed = st.text_area('Votre question', placeholder='Ex. : Combien de contrats résiliés sont encore prélevés ?', label_visibility='collapsed', height=140)
+        submitted = st.form_submit_button('Analyser ma question →', use_container_width=True)
+    waiting = st.empty()
     if not st.session_state.messages:
-        st.markdown('<div style="text-align:center;padding:35px 0 15px"><h2>Comment puis-je vous accompagner ?</h2><p>La conformité au cœur de la confiance.</p></div>', unsafe_allow_html=True)
-        st.write('Posez une question sur vos données, vos obligations ou vos partenaires. Les sources et les preuves accompagnent les réponses lorsqu’elles sont disponibles.')
+        st.caption('Suggestions de questions')
         cols = st.columns(2)
         for i, (domain, example) in enumerate(EXAMPLES.items()):
             if cols[i % 2].button(domain, key=f'suggest_{i}', use_container_width=True):
@@ -137,8 +158,7 @@ with chat_tab:
             if message.get('details') is not None:
                 render_details(message['details'])
                 st.download_button('Exporter la réponse', json.dumps(message['details'], ensure_ascii=False, indent=2, default=str), f'controle_{i}.json', 'application/json', key=f'export_chat_{i}')
-    typed = st.chat_input('Posez votre question de conformité…')
-    question = typed or st.session_state.pending
+    question = (typed.strip() if submitted else '') or st.session_state.pending
     st.session_state.pending = None
     if question:
         history = [{ 'role': m['role'], 'content': m['content']} for m in st.session_state.messages]
@@ -147,8 +167,11 @@ with chat_tab:
             st.markdown(question)
         with st.chat_message('assistant'):
             try:
-                with st.spinner('Harmonie Conformité analyse votre demande et consulte les sources…'):
+                try:
+                    waiting.markdown(DANCE_HTML, unsafe_allow_html=True)
                     result = answer(question, history=history)
+                finally:
+                    waiting.empty()
             except Exception:
                 st.session_state.messages.pop()
                 st.error('Le moteur n’a pas pu traiter la demande. Veuillez réessayer ou vérifier sa configuration.')
