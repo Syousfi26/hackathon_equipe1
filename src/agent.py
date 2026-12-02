@@ -24,6 +24,10 @@ from .trace import tracing
 
 SHORT_ANSWER_RE = re.compile(r"^\W*r[ée]ponse courte\W*:\s*(.+?)\s*\**\s*$", re.I | re.M)
 UNKNOWN_VALUES = {"inconnu", "inconnue", "je ne sais pas", "n/a", "na", "none", "?", ""}
+# Le modèle ajoute parfois une justification après le mot-clé ("inconnu (non
+# vérifié...)", "je ne sais pas, faute de source fiable") : on détecte aussi ces
+# formes pour ne jamais transformer une abstention en pseudo-réponse notée.
+UNKNOWN_PREFIX_RE = re.compile(r"^(inconnue?|je ne sais pas|n/?a|none|\?)\b", re.I)
 
 # Outils explicitement externes (OpenData). Tout le reste (y compris les
 # futurs outils internes créés dans src/tools/*.py, comme check_nir_validity
@@ -50,8 +54,9 @@ def split_short_answer(text: str) -> tuple[str, str | None]:
         return (text or "").strip(), None
     last = matches[-1]
     value = last.group(1).strip().strip("`*").strip()
+    is_unknown = value.lower() in UNKNOWN_VALUES or bool(UNKNOWN_PREFIX_RE.match(value))
     body = (text[: last.start()] + text[last.end():]).strip()
-    return body, (None if value.lower() in UNKNOWN_VALUES else value)
+    return body, (None if is_unknown else value)
 
 
 def describe_tables() -> str:

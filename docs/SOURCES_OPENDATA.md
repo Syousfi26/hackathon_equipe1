@@ -12,7 +12,7 @@ Testées le 10/11/2026 pour celles marquées ✅. Vérifiez quotas et conditions
 | **BODACC** (DILA, Opendatasoft) `bodacc-datadila.opendatasoft.com/api/explore/v2.1/` | procédures collectives, radiations, ventes. Filtre par SIREN : `where=registre like "<siren>" and familleavis="collective"` | sans clé | ✅ testé |
 | **API Sirene** (INSEE) `portail-api.insee.fr` | données d'établissements détaillées | clé gratuite (inscription) | à vérifier |
 | **Pappers** (MCP `mcp.pappers.fr/<clé>` + REST) | comptes annuels, bénéficiaires effectifs, actes | payant, quota | désactivé par défaut |
-| **Légifrance** (PISTE) | textes de loi à jour (Code de la mutualité, CMF, Code des assurances) | OAuth (inscription PISTE) | à vérifier |
+| **Légifrance** (PISTE) | textes de loi à jour (Code de la mutualité, CMF, Code des assurances) | OAuth (inscription PISTE) | ✅ intégré (`search_reglementation`), dégradé gracieusement vers un corpus local si identifiants absents |
 | **ORIAS** | registre des intermédiaires en assurance | pas d'API ouverte connue : extraction ou embarquement | à investiguer |
 | **REGAFI / ACPR** | agréments des organismes financiers | consultation web | à investiguer |
 | **CNIL** (délibérations, référentiels sur data.gouv) | durées de conservation, sanctions | fichiers ouverts | à vérifier |
