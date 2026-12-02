@@ -25,25 +25,11 @@ from .trace import tracing
 SHORT_ANSWER_RE = re.compile(r"^\W*r[ée]ponse courte\W*:\s*(.+?)\s*\**\s*$", re.I | re.M)
 UNKNOWN_VALUES = {"inconnu", "inconnue", "je ne sais pas", "n/a", "na", "none", "?", ""}
 
-INTERNAL_TOOL_NAMES = {
-    "list_memory",
-    "get_columns",
-    "get_rows",
-    "load_data",
-    "check_missing",
-    "check_allowed_values",
-    "check_regex",
-    "check_date",
-    "check_length",
-    "check_number_range",
-    "check_referential_integrity",
-    "check_condition",
-    "check_chronology",
-    "check_duplicates",
-    "check_related_existence",
-    "check_join_condition",
-}
-EXTERNAL_TOOL_NAMES = {"search_finess", "search_entreprise", "search_gels_avoirs"}
+# Outils explicitement externes (OpenData). Tout le reste (y compris les
+# futurs outils internes créés dans src/tools/*.py, comme check_nir_validity
+# ou check_claim_providers) est considéré interne par défaut : une liste
+# blanche figée a déjà exclu par erreur un outil interne spécialisé (D07).
+EXTERNAL_TOOL_NAMES = {"search_finess", "search_entreprise", "search_bodacc", "search_gels_avoirs"}
 
 INTERNAL_HINTS = (
     "sinistre", "sinistres", "contrat", "contrats", "adhérent", "adhérents", "assuré", "assurés",
@@ -87,12 +73,12 @@ def _route_question(question: str) -> str:
     return "interne"
 
 
-def _is_internal_tool(name: str, source: str) -> bool:
-    return name in INTERNAL_TOOL_NAMES or source.startswith("src.qdd.")
-
-
 def _is_external_tool(name: str, source: str) -> bool:
     return name in EXTERNAL_TOOL_NAMES or source.startswith("mcp:")
+
+
+def _is_internal_tool(name: str, source: str) -> bool:
+    return not _is_external_tool(name, source)
 
 
 def _schemas_for_route(route: str) -> list[dict]:
@@ -141,6 +127,15 @@ class ComplianceAgent:
             template.replace("{{today}}", date.today().isoformat())
                     .replace("{{tables}}", describe_tables())
         )
+        # Les schémas d'outils ne changent pas pendant la session : les construire
+        # une seule fois par route évite de refaire ce travail CPU à chaque tour
+        # de la boucle agent (latence pure, sans impact sur les tokens envoyés).
+        self._schema_cache: dict[str, list[dict]] = {
+            route: _schemas_for_route(route) for route in ("interne", "externe", "mixte")
+        }
+        # Pool de threads persistant : évite de recréer/détruire des threads à
+        # chaque tour quand plusieurs outils sont appelés en parallèle.
+        self._executor = cf.ThreadPoolExecutor(max_workers=8)
 
     @staticmethod
     def _execute_tool_call(tc, tool_cache: dict[tuple[str, str], str] | None = None) -> tuple[str, dict | str, str, str]:
@@ -166,7 +161,7 @@ class ComplianceAgent:
                 {"role": "user", "content": question},
             ]
             route = _route_question(question)
-            tools = _schemas_for_route(route)
+            tools = self._schema_cache.get(route) or registry.schemas()
             final = None
             tool_cache: dict[tuple[str, str], str] = {}
             for _ in range(MAX_TURNS):
@@ -187,13 +182,12 @@ class ComplianceAgent:
                     results = [self._execute_tool_call(msg.tool_calls[0], tool_cache)]
                 else:
                     results_by_idx: dict[int, tuple[str, dict | str, str, str]] = {}
-                    with cf.ThreadPoolExecutor(max_workers=min(len(msg.tool_calls), 8)) as executor:
-                        futures = {}
-                        for idx, tc in enumerate(msg.tool_calls):
-                            ctx = contextvars.copy_context()
-                            futures[executor.submit(ctx.run, self._execute_tool_call, tc, tool_cache)] = idx
-                        for fut in cf.as_completed(futures):
-                            results_by_idx[futures[fut]] = fut.result()
+                    futures = {}
+                    for idx, tc in enumerate(msg.tool_calls):
+                        ctx = contextvars.copy_context()
+                        futures[self._executor.submit(ctx.run, self._execute_tool_call, tc, tool_cache)] = idx
+                    for fut in cf.as_completed(futures):
+                        results_by_idx[futures[fut]] = fut.result()
                     results = [results_by_idx[i] for i in range(len(msg.tool_calls))]
 
                 for name, args, output, tool_call_id in results:
@@ -210,7 +204,7 @@ class ComplianceAgent:
                     "content": "Nombre maximal d'étapes atteint. Réponds maintenant avec les éléments "
                                "déjà collectés, en signalant ce qui manque.",
                 })
-                final = chat(messages, tools=tools, tool_choice="none").content or ""
+                final = chat(_compact_history(messages), tools=tools, tool_choice="none").content or ""
 
             body, value = split_short_answer(final)
             return BotResponse(
