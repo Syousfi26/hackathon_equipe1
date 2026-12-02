@@ -43,7 +43,7 @@ INTERNAL_TOOL_NAMES = {
     "check_related_existence",
     "check_join_condition",
 }
-EXTERNAL_TOOL_NAMES = {"search_finess", "search_entreprise"}
+EXTERNAL_TOOL_NAMES = {"search_finess", "search_entreprise", "search_gels_avoirs"}
 
 INTERNAL_HINTS = (
     "sinistre", "sinistres", "contrat", "contrats", "adhérent", "adhérents", "assuré", "assurés",
@@ -53,6 +53,7 @@ INTERNAL_HINTS = (
 EXTERNAL_HINTS = (
     "finess", "siret", "siren", "sirene", "entreprise", "entreprises", "rpps", "bodacc",
     "mcp", "data.gouv", "annuaire santé", "prestataire", "établissement", "etablissement",
+    "gel des avoirs", "gels des avoirs", "registre national", "sanction",
 )
 
 
