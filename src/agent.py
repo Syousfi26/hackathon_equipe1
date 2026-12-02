@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import re
 import threading
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from datetime import date
 
 from . import registry
@@ -22,6 +24,9 @@ from .trace import tracing
 
 SHORT_ANSWER_RE = re.compile(r"^\W*r[ée]ponse courte\W*:\s*(.+?)\s*\**\s*$", re.I | re.M)
 UNKNOWN_VALUES = {"inconnu", "inconnue", "je ne sais pas", "n/a", "na", "none", "?", ""}
+INTERNAL_HINTS = ("assuré", "contrat", "sinistre", "justificatif", "iban", "nir", "règle métier", "prélèvement")
+EXTERNAL_HINTS = ("siren", "siret", "finess", "entreprise", "établissement", "prestataire", "bodacc", "rpps", "registre")
+REGULATORY_HINTS = ("rgpd", "cnil", "article", "code ", "loi", "règlement", "lcb-ft", "droit d'", "délai")
 
 
 def split_short_answer(text: str) -> tuple[str, str | None]:
@@ -43,6 +48,22 @@ def describe_tables() -> str:
     return "\n".join(lines)
 
 
+def select_tools(question: str) -> list[dict]:
+    text = question.lower()
+    internal = any(hint in text for hint in INTERNAL_HINTS)
+    external = any(hint in text for hint in EXTERNAL_HINTS)
+    regulatory = any(hint in text for hint in REGULATORY_HINTS)
+    if regulatory and not internal and not external:
+        return []
+    if not any((internal, external, regulatory)):
+        return registry.schemas()
+    return [
+        spec.openai_schema() for spec in registry.TOOLS.values()
+        if (internal and spec.source.startswith("src.qdd"))
+        or (external and not spec.source.startswith("src.qdd"))
+    ]
+
+
 class ComplianceAgent:
     def __init__(self) -> None:
         self.db_summary = load_database(str(DB_PATH))
@@ -60,7 +81,7 @@ class ComplianceAgent:
                 *(history or []),
                 {"role": "user", "content": question},
             ]
-            tools = registry.schemas()
+            tools = select_tools(question)
             final = None
             for _ in range(MAX_TURNS):
                 msg = chat(messages, tools=tools)
@@ -76,12 +97,23 @@ class ComplianceAgent:
                         for tc in msg.tool_calls
                     ],
                 })
+                calls = []
                 for tc in msg.tool_calls:
                     try:
                         args = json.loads(tc.function.arguments or "{}")
-                        output = registry.call(tc.function.name, args)
                     except json.JSONDecodeError as e:
-                        args, output = tc.function.arguments, json.dumps({"error": f"Arguments JSON invalides : {e}"})
+                        args = tc.function.arguments
+                        calls.append((tc, args, json.dumps({"error": f"Arguments JSON invalides : {e}"})))
+                    else:
+                        calls.append((tc, args, None))
+
+                pending = [(copy_context(), tc, args) for tc, args, output in calls if output is None]
+                if pending:
+                    with ThreadPoolExecutor(max_workers=len(pending)) as pool:
+                        outputs = iter(pool.map(lambda item: item[0].run(registry.call, item[1].function.name, item[2]), pending))
+                        calls = [(tc, args, next(outputs) if output is None else output) for tc, args, output in calls]
+
+                for tc, args, output in calls:
                     trace.tool_calls.append({
                         "name": tc.function.name,
                         "arguments": args,
