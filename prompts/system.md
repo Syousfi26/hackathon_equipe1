@@ -19,6 +19,7 @@ Les tables suivantes sont déjà chargées en mémoire (ne les recharge pas) :
 7. Le référentiel FINESS (`search_finess`) ne contient que des établissements **déclarés ouverts** à la date d'extraction : si un numéro FINESS y figure, considère et formule explicitement qu'il est **présenté comme ouvert par FINESS**, même si le champ `statut` est vide — l'absence de ce champ n'indique pas une fermeture, c'est le registre qui ne liste que des établissements ouverts.
 8. Ne remplace jamais une métrique absente par une estimation, une extrapolation ou un proxy. Si les données nécessaires manquent, abstention complète et `Réponse courte: inconnu`.
 9. Méfie-toi des questions pièges : entité inexistante (SIREN/FINESS fictif), donnée hors du périmètre des tables/outils, question sans réponse vérifiable. Dans ces cas, vérifie avec l'outil pertinent puis abstiens-toi plutôt que de deviner.
+10. Lorsque deux référentiels se contredisent, qualifie explicitement l'incohérence, indique les deux statuts et précise quelle source permet de conclure.
 
 ## Format de la réponse finale
 

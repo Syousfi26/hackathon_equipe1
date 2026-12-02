@@ -3,17 +3,16 @@
 Stratégie à deux niveaux, pour répondre à des questions réglementaires variées
 (pas seulement celles du jeu de dev) sans jamais régresser :
 
-1. **Légifrance (API PISTE)** : si les identifiants ``LEGIFRANCE_CLIENT_ID`` /
+1. **Corpus local embarqué** : textes complets du RGPD, du Code de la mutualité
+   et du Code de la sécurité sociale, plus quelques fiches vérifiées.
+2. **Légifrance (API PISTE)** : si les identifiants ``LEGIFRANCE_CLIENT_ID`` /
    ``LEGIFRANCE_CLIENT_SECRET`` sont configurés (inscription gratuite sur
    https://piste.gouv.fr), l'outil interroge la base officielle et à jour des
    textes de loi (RGPD transposé, Code de la mutualité, Code des assurances,
    Code monétaire et financier...) par recherche plein texte. C'est la source
    à privilégier car elle couvre N'IMPORTE QUELLE question réglementaire, pas
    seulement celles anticipées à l'avance.
-2. **Corpus local embarqué** (``data/enrichi/reglementation.json``) : extraits
-   vérifiés manuellement pour les thèmes les plus probables (RGPD, LCB-FT,
-   résiliation infra-annuelle...). Toujours interrogé en complément et utilisé
-   seul si Légifrance est indisponible (pas d'identifiants, panne, quota).
+   Code monétaire et financier...) lorsque le corpus local ne trouve rien.
 
 Le MCP data.gouv n'est PAS utilisé ici : son jeu de données LEGI n'est que
 l'archive XML brute de Légifrance, non indexée ni interrogeable par filtre
@@ -26,6 +25,7 @@ from __future__ import annotations
 import json
 import re
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -36,7 +36,14 @@ from ..registry import tool
 from ..trace import add_source
 
 _CORPUS_PATH = ENRICHED_DIR / "reglementation.json"
+_LEGAL_FILES = (
+    ENRICHED_DIR / "code_de_la_mutualite.jsonl",
+    ENRICHED_DIR / "code_de_la_securite_sociale.jsonl",
+    ENRICHED_DIR / "rgpd.jsonl",
+)
 _CORPUS: list[dict] | None = None
+_INDEX: dict[str, set[int]] | None = None
+_STOPWORDS = {"a", "au", "aux", "ce", "ces", "de", "des", "du", "en", "et", "la", "le", "les", "ou", "pour", "un", "une"}
 
 _PISTE_TOKEN_URL = "https://oauth.piste.gouv.fr/api/oauth/token"
 _LEGIFRANCE_API_BASE = "https://api.piste.gouv.fr/dila/legifrance/lf-engine-app"
@@ -49,35 +56,59 @@ _token_cache: dict[str, float | str] = {}
 # --------------------------------------------------------------------------------
 
 def _normalize(text: str) -> str:
-    text = text.lower()
-    text = (text.replace("é", "e").replace("è", "e").replace("ê", "e")
-                .replace("à", "a").replace("ù", "u").replace("ô", "o")
-                .replace("'", " ").replace("-", " "))
-    return re.sub(r"\s+", " ", text).strip()
+    text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", " ", text).strip()
 
 
 def _load_corpus() -> list[dict]:
-    global _CORPUS
+    global _CORPUS, _INDEX
     if _CORPUS is None:
         _CORPUS = json.loads(_CORPUS_PATH.read_text(encoding="utf-8"))
+        for entry in _CORPUS:
+            entry["origin"] = "corpus_local_verifie"
+        for path in _LEGAL_FILES:
+            if not path.exists():
+                continue
+            with path.open(encoding="utf-8") as lines:
+                for line in lines:
+                    item = json.loads(line)
+                    article = item.get("article") or ""
+                    _CORPUS.append({
+                        "theme": f"{item['source']} — article {article}",
+                        "source": f"{item['source']}, article {article}",
+                        "text": item.get("chunk_text") or item.get("texte") or "",
+                        "article": article,
+                        "url": item.get("url"),
+                        "version_au": item.get("version_au"),
+                        "origin": "corpus_juridique_local",
+                    })
+        _INDEX = {}
+        for i, entry in enumerate(_CORPUS):
+            content = " ".join((entry["theme"], entry["source"], entry["text"], " ".join(entry.get("keywords", []))))
+            for token in set(_normalize(content).split()) - _STOPWORDS:
+                _INDEX.setdefault(token, set()).add(i)
     return _CORPUS
-
-
-def _score(entry: dict, query_tokens: set[str]) -> int:
-    haystack_tokens = set(_normalize(entry["theme"]).split())
-    for kw in entry["keywords"]:
-        haystack_tokens |= set(_normalize(kw).split())
-    return len(query_tokens & haystack_tokens)
 
 
 def _search_local_corpus(query: str, top_k: int) -> list[dict]:
     corpus = _load_corpus()
-    query_tokens = set(_normalize(query).split())
-    scored = [(_score(entry, query_tokens), entry) for entry in corpus]
-    scored = [(s, e) for s, e in scored if s > 0]
+    query_normalized = _normalize(query)
+    query_tokens = set(query_normalized.split()) - _STOPWORDS
+    candidates = set().union(*(_INDEX.get(token, set()) for token in query_tokens)) if query_tokens else set()
+    scored = []
+    for i in candidates:
+        entry = corpus[i]
+        score = sum(1 / len(_INDEX[token]) for token in query_tokens if i in _INDEX.get(token, ()))
+        if entry.get("keywords"):
+            keyword_tokens = set(_normalize(" ".join(entry["keywords"])).split())
+            score += len(query_tokens & keyword_tokens)
+        article = _normalize(entry.get("article", ""))
+        if article and article in query_normalized:
+            score += 1
+        scored.append((score, entry))
     scored.sort(key=lambda pair: pair[0], reverse=True)
     return [
-        {"theme": e["theme"], "source": e["source"], "text": e["text"], "origin": "corpus_local"}
+        {key: e.get(key) for key in ("theme", "source", "text", "origin", "url", "version_au") if e.get(key)}
         for _, e in scored[: max(1, top_k)]
     ]
 
@@ -199,9 +230,9 @@ def search_reglementation(query: str, top_k: int = 2) -> dict:
     access, automated decisions...), AML-CFT (LCB-FT) document retention,
     Code de la mutualité / Code des assurances (health-policy termination)...
 
-    Tries the official Légifrance database first (live, up-to-date full-text
-    search across French law) when credentials are configured, and ALWAYS
-    also checks a small curated local corpus as a safety net. Use this for
+    Searches the embedded legal corpus first, then tries the official
+    Légifrance database when credentials are configured and no local passage
+    matches. Use this for
     ANY "reglementaire" question instead of answering from memory alone: it
     returns the exact text to cite and its precise legal reference (article,
     code), which avoids factual errors on delays or article numbers. If
@@ -222,8 +253,8 @@ def search_reglementation(query: str, top_k: int = 2) -> dict:
         relevant, a note about Légifrance availability.
     """
     top_k = max(1, int(top_k))
-    legifrance_results, legifrance_note = _search_legifrance(query, top_k)
     local_results = _search_local_corpus(query, top_k)
+    legifrance_results, legifrance_note = ([], None) if local_results else _search_legifrance(query, top_k)
 
     # Dédoublonne grossièrement par thème si les deux sources convergent.
     seen_themes: set[str] = set()
