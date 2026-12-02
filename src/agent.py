@@ -59,7 +59,7 @@ def select_tools(question: str) -> list[dict]:
         return registry.schemas()
     return [
         spec.openai_schema() for spec in registry.TOOLS.values()
-        if (internal and spec.source.startswith("src.qdd"))
+        if (internal and spec.source.startswith(("src.qdd", "src.tools.interne_")))
         or (external and not spec.source.startswith("src.qdd"))
     ]
 
