@@ -7,6 +7,8 @@ respecte le contrat.
 
 from __future__ import annotations
 
+import concurrent.futures as cf
+import contextvars
 import json
 import re
 import threading
@@ -22,6 +24,36 @@ from .trace import tracing
 
 SHORT_ANSWER_RE = re.compile(r"^\W*r[ée]ponse courte\W*:\s*(.+?)\s*\**\s*$", re.I | re.M)
 UNKNOWN_VALUES = {"inconnu", "inconnue", "je ne sais pas", "n/a", "na", "none", "?", ""}
+
+INTERNAL_TOOL_NAMES = {
+    "list_memory",
+    "get_columns",
+    "get_rows",
+    "load_data",
+    "check_missing",
+    "check_allowed_values",
+    "check_regex",
+    "check_date",
+    "check_length",
+    "check_number_range",
+    "check_referential_integrity",
+    "check_condition",
+    "check_chronology",
+    "check_duplicates",
+    "check_related_existence",
+    "check_join_condition",
+}
+EXTERNAL_TOOL_NAMES = {"search_finess", "search_entreprise"}
+
+INTERNAL_HINTS = (
+    "sinistre", "sinistres", "contrat", "contrats", "adhérent", "adhérents", "assuré", "assurés",
+    "claim", "claims", "table", "tables", "base", "qdd", "colonnes", "colonne", "nir",
+    "résili", "prélèvement", "alertes", "règle", "règles",
+)
+EXTERNAL_HINTS = (
+    "finess", "siret", "siren", "sirene", "entreprise", "entreprises", "rpps", "bodacc",
+    "mcp", "data.gouv", "annuaire santé", "prestataire", "établissement", "etablissement",
+)
 
 
 def split_short_answer(text: str) -> tuple[str, str | None]:
@@ -43,6 +75,37 @@ def describe_tables() -> str:
     return "\n".join(lines)
 
 
+def _route_question(question: str) -> str:
+    q = (question or "").lower()
+    has_internal = any(token in q for token in INTERNAL_HINTS)
+    has_external = any(token in q for token in EXTERNAL_HINTS)
+    if has_internal and has_external:
+        return "mixte"
+    if has_external:
+        return "externe"
+    return "interne"
+
+
+def _is_internal_tool(name: str, source: str) -> bool:
+    return name in INTERNAL_TOOL_NAMES or source.startswith("src.qdd.")
+
+
+def _is_external_tool(name: str, source: str) -> bool:
+    return name in EXTERNAL_TOOL_NAMES or source.startswith("mcp:")
+
+
+def _schemas_for_route(route: str) -> list[dict]:
+    selected: list[dict] = []
+    for spec in registry.TOOLS.values():
+        if route == "interne" and _is_internal_tool(spec.name, spec.source):
+            selected.append(spec.openai_schema())
+        elif route == "externe" and _is_external_tool(spec.name, spec.source):
+            selected.append(spec.openai_schema())
+        elif route == "mixte" and (_is_internal_tool(spec.name, spec.source) or _is_external_tool(spec.name, spec.source)):
+            selected.append(spec.openai_schema())
+    return selected or registry.schemas()
+
+
 class ComplianceAgent:
     def __init__(self) -> None:
         self.db_summary = load_database(str(DB_PATH))
@@ -53,6 +116,15 @@ class ComplianceAgent:
                     .replace("{{tables}}", describe_tables())
         )
 
+    @staticmethod
+    def _execute_tool_call(tc) -> tuple[str, dict | str, str, str]:
+        try:
+            args = json.loads(tc.function.arguments or "{}")
+            output = registry.call(tc.function.name, args)
+        except json.JSONDecodeError as e:
+            args, output = tc.function.arguments, json.dumps({"error": f"Arguments JSON invalides : {e}"})
+        return tc.function.name, args, output, tc.id
+
     def run(self, question: str, history: list[dict] | None = None) -> BotResponse:
         with tracing() as trace:
             messages = [
@@ -60,7 +132,8 @@ class ComplianceAgent:
                 *(history or []),
                 {"role": "user", "content": question},
             ]
-            tools = registry.schemas()
+            route = _route_question(question)
+            tools = _schemas_for_route(route)
             final = None
             for _ in range(MAX_TURNS):
                 msg = chat(messages, tools=tools)
@@ -76,18 +149,26 @@ class ComplianceAgent:
                         for tc in msg.tool_calls
                     ],
                 })
-                for tc in msg.tool_calls:
-                    try:
-                        args = json.loads(tc.function.arguments or "{}")
-                        output = registry.call(tc.function.name, args)
-                    except json.JSONDecodeError as e:
-                        args, output = tc.function.arguments, json.dumps({"error": f"Arguments JSON invalides : {e}"})
+                if len(msg.tool_calls) == 1:
+                    results = [self._execute_tool_call(msg.tool_calls[0])]
+                else:
+                    results_by_idx: dict[int, tuple[str, dict | str, str, str]] = {}
+                    with cf.ThreadPoolExecutor(max_workers=min(len(msg.tool_calls), 8)) as executor:
+                        futures = {}
+                        for idx, tc in enumerate(msg.tool_calls):
+                            ctx = contextvars.copy_context()
+                            futures[executor.submit(ctx.run, self._execute_tool_call, tc)] = idx
+                        for fut in cf.as_completed(futures):
+                            results_by_idx[futures[fut]] = fut.result()
+                    results = [results_by_idx[i] for i in range(len(msg.tool_calls))]
+
+                for name, args, output, tool_call_id in results:
                     trace.tool_calls.append({
-                        "name": tc.function.name,
+                        "name": name,
                         "arguments": args,
                         "output_preview": output[:500],
                     })
-                    messages.append({"role": "tool", "tool_call_id": tc.id, "content": output})
+                    messages.append({"role": "tool", "tool_call_id": tool_call_id, "content": output})
 
             if final is None:  # budget d'étapes épuisé : on force une réponse
                 messages.append({
